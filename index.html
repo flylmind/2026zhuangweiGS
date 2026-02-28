@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>员工绩效查看系统</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 统一的 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#64748b',
+                        success: '#10b981',
+                        warning: '#f59e0b',
+                        danger: '#ef4444',
+                        info: '#06b6d4',
+                        light: '#f8fafc',
+                        dark: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .transition-all {
+                transition-property: all;
+                transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+                transition-duration: 300ms;
+            }
+            .shadow-card {
+                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            }
+            .bg-gradient-blue {
+                background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 登录页面 -->
+    <div id="login-page" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-lg w-full max-w-md p-8 space-y-8">
+            <div class="text-center">
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">员工绩效查看系统</h1>
+                <p class="text-gray-600">请登录以访问您的绩效数据</p>
+            </div>
+            <form id="login-form" class="mt-8 space-y-6">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700 mb-1">用户名</label>
+                    <input type="text" id="username" name="username" required 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-primary"
+                        placeholder="请输入员工号或管理员账号">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+                    <input type="password" id="password" name="password" required 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-primary focus:border-primary"
+                        placeholder="请输入密码">
+                </div>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <input id="remember-me" name="remember-me" type="checkbox" 
+                            class="h-4 w-4 text-primary focus:ring-primary border-gray-300 rounded">
+                        <label for="remember-me" class="ml-2 block text-sm text-gray-700">
+                            记住我
+                        </label>
+                    </div>
+                    <div class="text-sm">
+                        <a href="#" class="font-medium text-primary hover:text-primary-dark">
+                            忘记密码?
+                        </a>
+                    </div>
+                </div>
+                <div>
+                    <button type="submit" 
+                        class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-gradient-blue hover:opacity-90 transition-all">
+                        登录
+                    </button>
+                </div>
+            </form>
+            <div class="text-center text-sm text-gray-600">
+                <p>演示账号：</p>
+                <p>员工账号: emp001 / 密码: 123456</p>
+                <p>管理员账号: admin / 密码: admin123</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主应用界面 -->
+    <div id="app" class="hidden min-h-screen bg-gray-50">
+        <!-- 顶部导航栏 -->
+        <header class="bg-white shadow-sm">
+            <div class="max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center">
+                        <button id="sidebar-toggle" class="p-2 rounded-md text-gray-600 hover:text-gray-900 focus:outline-none">
+                            <i class="fa fa-bars"></i>
+                        </button>
+                        <h1 class="ml-3 text-xl font-semibold text-gray-900">员工绩效查看系统</h1>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="relative">
+                            <button id="notification-button" class="p-2 rounded-full text-gray-600 hover:text-gray-900 focus:outline-none">
+                                <i class="fa fa-bell"></i>
+                                <span id="notification-badge" class="absolute top-0 right-0 block h-2 w-2 rounded-full bg-red-500"></span>
+                            </button>
+                            <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-md shadow-lg z-10">
+                                <div class="p-3 border-b border-gray-200">
+                                    <h3 class="text-sm font-medium text-gray-900">通知</h3>
+                                </div>
+                                <div id="notification-list" class="max-h-64 overflow-y-auto">
+                                    <!-- 通知内容将通过JavaScript动态添加 -->
+                                </div>
+                                <div class="p-2 text-center border-t border-gray-200">
+                                    <a href="#" class="text-sm text-primary hover:underline">查看全部</a>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ml-4 relative">
+                            <div>
+                                <button id="user-menu-button" class="flex items-center text-sm rounded-full focus:outline-none">
+                                    <span class="sr-only">打开用户菜单</span>
+                                    <div id="user-avatar" class="h-8 w-8 rounded-full bg-primary text-white flex items-center justify-center">
+                                        <!-- 用户头像或首字母 -->
+                                    </div>
+                                    <span id="user-name" class="ml-2 text-sm font-medium text-gray-700 hidden md:block">
+                                        <!-- 用户名 -->
+                                    </span>
+                                </button>
+                            </div>
+                            <div id="user-dropdown" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10">
+                                <div class="py-1">
+                                    <a href="#" id="profile-link" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">个人资料</a>
+                                    <a href="#" id="settings-link" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">设置</a>
+                                    <a href="#" id="logout-link" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">退出登录</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div class="flex">
+            <!-- 侧边栏 -->
+            <aside id="sidebar" class="w-64 bg-white shadow-sm min-h-screen transition-all">
+                <nav class="mt-5 px-2">
+                    <div class="space-y-1">
+                        <a href="#dashboard" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md bg-primary bg-opacity-10 text-primary">
+                            <i class="fa fa-dashboard fa-fw mr-3"></i>
+                            仪表盘
+                        </a>
+                        <a href="#performance" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100">
+                            <i class="fa fa-line-chart fa-fw mr-3"></i>
+                            绩效详情
+                        </a>
+                        <a href="#negative-records" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100">
+                            <i class="fa fa-exclamation-circle fa-fw mr-3"></i>
+                            负向考核
+                        </a>
+                        <a href="#thresholds" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100">
+                            <i class="fa fa-bell fa-fw mr-3"></i>
+                            阈值设置
+                        </a>
+                        <div id="admin-menu" class="hidden">
+                            <hr class="my-3 border-gray-200">
+                            <a href="#admin-employees" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100">
+                                <i class="fa fa-users fa-fw mr-3"></i>
+                                员工管理
+                            </a>
+                            <a href="#admin-edit" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100">
+                                <i class="fa fa-edit fa-fw mr-3"></i>
+                                绩效编辑
+                            </a>
+                            <a href="#admin-import" class="nav-item flex items-center px-3 py-2 text-sm font-medium rounded-md text-gray-700 hover:bg-gray-100">
+                                <i class="fa fa-upload fa-fw mr-3"></i>
+                                数据导入
+                            </a>
+                        </div>
+                    </div>
+                </nav>
+            </aside>
+
+            <!-- 主内容区域 -->
+            <main class="flex-1 p-6">
+                <!-- 仪表盘页面 -->
+                <div id="dashboard-page" class="page active">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">绩效仪表盘</h2>
+                        <p class="mt-1 text-sm text-gray-600">查看您的绩效总览和关键指标</p>
+                    </div>
+
+                    <!-- 绩效总览卡片 -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center">
+                                    <i class="fa fa-tachometer text-primary text-xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">总评分</dt>
+                                        <dd>
+                                            <div class="text-lg font-medium text-gray-900" id="total-score">92</div>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-12 w-12 rounded-full bg-green-100 flex items-center justify-center">
+                                    <i class="fa fa-arrow-up text-success text-xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">本月趋势</dt>
+                                        <dd>
+                                            <div class="text-lg font-medium text-success" id="monthly-trend">+5.2%</div>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-12 w-12 rounded-full bg-yellow-100 flex items-center justify-center">
+                                    <i class="fa fa-star text-warning text-xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">部门排名</dt>
+                                        <dd>
+                                            <div class="text-lg font-medium text-gray-900" id="department-rank">3/15</div>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 h-12 w-12 rounded-full bg-red-100 flex items-center justify-center">
+                                    <i class="fa fa-exclamation-triangle text-danger text-xl"></i>
+                                </div>
+                                <div class="ml-5 w-0 flex-1">
+                                    <dl>
+                                        <dt class="text-sm font-medium text-gray-500 truncate">负向考核</dt>
+                                        <dd>
+                                            <div class="text-lg font-medium text-danger" id="negative-count">2</div>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 绩效趋势图 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white rounded-lg shadow-card p-5">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">绩效趋势</h3>
+                            <div class="h-80">
+                                <canvas id="performance-trend-chart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">KPI指标分布</h3>
+                            <div class="h-80">
+                                <canvas id="kpi-distribution-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 绩效详情页面 -->
+                <div id="performance-page" class="page hidden">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">绩效详情</h2>
+                        <p class="mt-1 text-sm text-gray-600">查看您的各项KPI指标详情和评分</p>
+                    </div>
+
+                    <!-- 筛选器 -->
+                    <div class="bg-white rounded-lg shadow-card p-5 mb-6">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <div>
+                                <label for="performance-period" class="block text-sm font-medium text-gray-700 mb-1">时间段</label>
+                                <select id="performance-period" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                    <option value="month">本月</option>
+                                    <option value="quarter">本季度</option>
+                                    <option value="year">本年度</option>
+                                    <option value="all">全部</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="performance-department" class="block text-sm font-medium text-gray-700 mb-1">部门</label>
+                                <select id="performance-department" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                    <option value="all">全部部门</option>
+                                    <option value="tech">技术部</option>
+                                    <option value="sales">销售部</option>
+                                    <option value="marketing">市场部</option>
+                                    <option value="hr">人力资源部</option>
+                                </select>
+                            </div>
+                            <div class="ml-auto">
+                                <button id="filter-button" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-all">
+                                    <i class="fa fa-filter mr-2"></i>筛选
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI指标表格 -->
+                    <div class="bg-white rounded-lg shadow-card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            KPI指标
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            权重
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            得分
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            趋势
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            状态
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="kpi-table-body">
+                                    <!-- KPI数据将通过JavaScript动态添加 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 负向考核页面 -->
+                <div id="negative-records-page" class="page hidden">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">负向考核记录</h2>
+                        <p class="mt-1 text-sm text-gray-600">查看您的负向考核记录和详情</p>
+                    </div>
+
+                    <!-- 负向考核列表 -->
+                    <div class="bg-white rounded-lg shadow-card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            日期
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            类型
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            描述
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            扣分
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            状态
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            操作
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="negative-records-table-body">
+                                    <!-- 负向考核数据将通过JavaScript动态添加 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 阈值设置页面 -->
+                <div id="thresholds-page" class="page hidden">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">阈值预警设置</h2>
+                        <p class="mt-1 text-sm text-gray-600">设置您关注的KPI指标阈值，当指标低于阈值时将收到提醒</p>
+                    </div>
+
+                    <!-- 阈值设置表单 -->
+                    <div class="bg-white rounded-lg shadow-card p-5">
+                        <form id="thresholds-form">
+                            <div class="space-y-4" id="thresholds-form-fields">
+                                <!-- 阈值设置字段将通过JavaScript动态添加 -->
+                            </div>
+                            <div class="mt-6">
+                                <button type="submit" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-all">
+                                    保存设置
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 管理员 - 员工管理页面 -->
+                <div id="admin-employees-page" class="page hidden">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">员工管理</h2>
+                        <p class="mt-1 text-sm text-gray-600">管理所有员工账号和基本信息</p>
+                    </div>
+
+                    <!-- 员工列表 -->
+                    <div class="bg-white rounded-lg shadow-card overflow-hidden">
+                        <div class="p-5 border-b border-gray-200 flex justify-between items-center">
+                            <div>
+                                <input type="text" id="employee-search" placeholder="搜索员工..." 
+                                    class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                            </div>
+                            <button id="add-employee-button" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-all">
+                                <i class="fa fa-plus mr-2"></i>添加员工
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            员工ID
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            姓名
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            部门
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            职位
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            总评分
+                                        </th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            操作
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="employees-table-body">
+                                    <!-- 员工数据将通过JavaScript动态添加 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 管理员 - 绩效编辑页面 -->
+                <div id="admin-edit-page" class="page hidden">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">绩效编辑</h2>
+                        <p class="mt-1 text-sm text-gray-600">编辑员工绩效数据和负向考核记录</p>
+                    </div>
+
+                    <!-- 员工选择 -->
+                    <div class="bg-white rounded-lg shadow-card p-5 mb-6">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <div>
+                                <label for="edit-employee-select" class="block text-sm font-medium text-gray-700 mb-1">选择员工</label>
+                                <select id="edit-employee-select" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                    <!-- 员工选项将通过JavaScript动态添加 -->
+                                </select>
+                            </div>
+                            <div>
+                                <label for="edit-date-select" class="block text-sm font-medium text-gray-700 mb-1">选择日期</label>
+                                <select id="edit-date-select" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                    <option value="current">当前月份</option>
+                                    <option value="last">上一月份</option>
+                                    <option value="custom">自定义...</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 绩效编辑表单 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- KPI编辑 -->
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">KPI指标编辑</h3>
+                            <form id="kpi-edit-form">
+                                <div class="space-y-4" id="kpi-edit-form-fields">
+                                    <!-- KPI编辑字段将通过JavaScript动态添加 -->
+                                </div>
+                                <div class="mt-6">
+                                    <button type="submit" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-all">
+                                        保存KPI数据
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- 负向考核编辑 -->
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-medium text-gray-900">负向考核记录</h3>
+                                <button id="add-negative-record-button" class="bg-primary text-white px-3 py-1 rounded-md hover:bg-primary-dark transition-all text-sm">
+                                    <i class="fa fa-plus mr-1"></i>添加记录
+                                </button>
+                            </div>
+                            <div class="space-y-4" id="negative-records-edit-list">
+                                <!-- 负向考核记录将通过JavaScript动态添加 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 管理员 - 数据导入页面 -->
+                <div id="admin-import-page" class="page hidden">
+                    <div class="mb-6">
+                        <h2 class="text-2xl font-bold text-gray-900">数据导入/导出</h2>
+                        <p class="mt-1 text-sm text-gray-600">导入或导出绩效数据</p>
+                    </div>
+
+                    <!-- 导入导出表单 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- 导入 -->
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">导入数据</h3>
+                            <form id="import-form">
+                                <div class="mb-4">
+                                    <label for="import-file" class="block text-sm font-medium text-gray-700 mb-1">选择文件</label>
+                                    <input type="file" id="import-file" accept=".xlsx,.xls,.csv" 
+                                        class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                    <p class="mt-1 text-xs text-gray-500">支持Excel或CSV格式</p>
+                                </div>
+                                <div class="mb-4">
+                                    <label for="import-type" class="block text-sm font-medium text-gray-700 mb-1">导入类型</label>
+                                    <select id="import-type" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                        <option value="performance">绩效数据</option>
+                                        <option value="negative">负向考核记录</option>
+                                        <option value="all">全部数据</option>
+                                    </select>
+                                </div>
+                                <div class="mt-6">
+                                    <button type="submit" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-all">
+                                        导入数据
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- 导出 -->
+                        <div class="bg-white rounded-lg shadow-card p-5">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">导出数据</h3>
+                            <form id="export-form">
+                                <div class="mb-4">
+                                    <label for="export-type" class="block text-sm font-medium text-gray-700 mb-1">导出类型</label>
+                                    <select id="export-type" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                        <option value="performance">绩效数据</option>
+                                        <option value="negative">负向考核记录</option>
+                                        <option value="all">全部数据</option>
+                                    </select>
+                                </div>
+                                <div class="mb-4">
+                                    <label for="export-format" class="block text-sm font-medium text-gray-700 mb-1">导出格式</label>
+                                    <select id="export-format" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                        <option value="xlsx">Excel (.xlsx)</option>
+                                        <option value="csv">CSV (.csv)</option>
+                                    </select>
+                                </div>
+                                <div class="mb-4">
+                                    <label for="export-scope" class="block text-sm font-medium text-gray-700 mb-1">导出范围</label>
+                                    <select id="export-scope" class="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary">
+                                        <option value="all">所有员工</option>
+                                        <option value="current">当前选中员工</option>
+                                        <option value="department">按部门...</option>
+                                    </select>
+                                </div>
+                                <div class="mt-6">
+                                    <button type="submit" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark transition-all">
+                                        导出数据
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 模态框 -->
+    <div id="modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-lg w-full max-w-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="modal-title" class="text-lg font-medium text-gray-900">模态框标题</h3>
+                <button id="modal-close" class="text-gray-400 hover:text-gray-500">
+                    <i class="fa fa-times"></i>
+                </button>
+            </div>
+            <div id="modal-content" class="mb-4">
+                <!-- 模态框内容将通过JavaScript动态添加 -->
+            </div>
+            <div class="flex justify-end">
+                <button id="modal-cancel" class="bg-white text-gray-700 px-4 py-2 rounded-md border border-gray-300 hover:bg-gray-50 mr-2">
+                    取消
+                </button>
+                <button id="modal-confirm" class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-dark">
+                    确认
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模拟数据和应用逻辑 -->
+    <script src="assets/js/mockData.js"></script>
+    <script src="assets/js/app.js"></script>
+</body>
+</html>
